@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MINES</title>
+    <style>
+        /* AAPKA PASANDEEDA UI - NO CHANGES HERE */
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap');
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0d47a1, #1e88e5);
+            --container-bg: #1a237e;
+            --tile-bg: linear-gradient(145deg, #1e88e5, #1565c0);
+            --tile-open-bg: #101a53;
+            --green-gradient: linear-gradient(145deg, #4caf50, #66bb6a);
+            --red-gradient: linear-gradient(145deg, #f44336, #ef5350);
+            --text-light: #ffffff;
+            --text-dark: #bbdefb;
+            --shadow: rgba(0, 0, 0, 0.25);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Poppins', sans-serif; background: var(--bg-gradient); color: var(--text-light);
+            display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 15px;
+        }
+        .game-container {
+            width: 100%; max-width: 420px; background: var(--container-bg); border-radius: 20px;
+            padding: 20px; box-shadow: 0 10px 30px var(--shadow); border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        #game-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 25px; }
+        .tile {
+            aspect-ratio: 1 / 1; background: var(--tile-bg); border-radius: 12px; cursor: pointer;
+            box-shadow: inset 0 -4px 10px rgba(0,0,0,0.2), 0 5px 15px rgba(0,0,0,0.3);
+            transition: transform 0.2s ease, box-shadow 0.2s ease; position: relative;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .tile::before { content: ''; width: 12px; height: 12px; background-color: rgba(0, 0, 0, 0.2); border-radius: 50%; box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
+        .tile:hover { transform: translateY(-3px); box-shadow: inset 0 -4px 10px rgba(0,0,0,0.2), 0 8px 20px rgba(0,0,0,0.4); }
+        .tile.open { background: var(--tile-open-bg); cursor: default; transform: scale(0.95); box-shadow: inset 0 4px 10px rgba(0,0,0,0.4); }
+        .tile.open::before { display: none; }
+        .tile.open::after { font-size: 2em; animation: popIn 0.3s ease; }
+        .tile.gem::after { content: '💎'; }
+        .tile.bomb::after { content: '💣'; animation: shake 0.5s ease; }
+        @keyframes popIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px) rotate(-5deg); } 75% { transform: translateX(5px) rotate(5deg); } }
+
+        .controls-panel { background: rgba(0,0,0,0.2); border-radius: 15px; padding: 15px; }
+        .bet-control, .mines-control { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .control-label { color: var(--text-dark); font-weight: 600; }
+        .input-group { display: flex; align-items: center; background: var(--tile-open-bg); border-radius: 8px; }
+        .input-group button { background: none; border: none; color: var(--text-light); font-size: 1.5em; padding: 5px 15px; cursor: pointer; }
+        #bet-amount-input { width: 100px; background: none; border: none; color: var(--text-light); font-size: 1.2em; font-weight: 700; text-align: center; }
+        #bomb-count-select {
+            /* This style is kept because it's part of the good UI */
+            background: var(--tile-open-bg); border: none; color: var(--text-light); padding: 10px;
+            border-radius: 8px; font-size: 1em; font-weight: 600;
+        }
+        
+        #bet-btn {
+            width: 100%; padding: 18px; border: none; border-radius: 12px; background: var(--green-gradient);
+            color: white; font-size: 1.5em; font-weight: 700; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); transition: all 0.2s ease;
+        }
+        #bet-btn:disabled { background: #555; cursor: not-allowed; }
+        #bet-btn.cashout { background: var(--red-gradient); }
+
+        #status-text { text-align: center; margin-top: 20px; font-weight: 600; min-height: 24px; }
+        
+        .score-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .score-item {
+            text-align: center;
+        }
+        
+        .score-label {
+            color: var(--text-dark);
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+        
+        .score-value {
+            color: var(--text-light);
+            font-size: 1.2em;
+            font-weight: 700;
+        }
+        
+        .tile.reveal-animation {
+            animation: revealPulse 0.4s ease;
+        }
+        
+        @keyframes revealPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(0.95); }
+        }
+        
+        .winning-streak {
+            background: linear-gradient(45deg, #ffd700, #ffed4e);
+            color: #000;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8em;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="score-panel">
+            <div class="score-item">
+                <div class="score-label">Games Won</div>
+                <div class="score-value" id="games-won">0</div>
+            </div>
+            <div class="score-item">
+                <div class="score-label">Win Streak</div>
+                <div class="score-value" id="win-streak">0</div>
+            </div>
+        </div>
+        
+        <div id="game-board"></div>
+        <div class="controls-panel">
+            <div class="bet-control">
+                <span class="control-label">Bet Amount</span>
+                <div class="input-group">
+                    <button id="bet-minus">-</button>
+                    <input type="text" id="bet-amount-input" value="10.00" readonly>
+                    <button id="bet-plus">+</button>
+                </div>
+            </div>
+            <div class="mines-control">
+                <span class="control-label">Mines</span>
+                <select id="bomb-count-select">
+                    <!-- Options ab JavaScript se add honge -->
+                </select>
+            </div>
+            <button id="bet-btn">BET</button>
+        </div>
+        <div id="status-text">Set your bet and start the game!</div>
+    </div>
+
+    <script>
+        // AAPKA ORIGINAL LOGIC + BUGS FIXED
+        const gameBoard = document.getElementById('game-board');
+        const betBtn = document.getElementById('bet-btn');
+        const bombCountSelect = document.getElementById('bomb-count-select');
+        const statusText = document.getElementById('status-text');
+        const betAmountInput = document.getElementById('bet-amount-input');
+        const betMinusBtn = document.getElementById('bet-minus');
+        const betPlusBtn = document.getElementById('bet-plus');
+        const gamesWonEl = document.getElementById('games-won');
+        const winStreakEl = document.getElementById('win-streak');
+
+        const TILE_COUNT = 25;
+        let gameState = 'betting'; // 'betting', 'playing', 'ended'
+        let bombPositions = [];
+        let openedTiles = []; // To keep track of which tiles are opened
+        let openedGems = 0;
+        
+        // Game statistics (no balance tracking)
+        let gamesWon = 0;
+        let winStreak = 0;
+        
+        // Load saved data
+        function loadGameData() {
+            const saved = localStorage.getItem('minesGameData');
+            if (saved) {
+                const data = JSON.parse(saved);
+                gamesWon = data.gamesWon || 0;
+                winStreak = data.winStreak || 0;
+            }
+            updateUI();
+        }
+        
+        // Save game data
+        function saveGameData() {
+            const data = { gamesWon, winStreak };
+            localStorage.setItem('minesGameData', JSON.stringify(data));
+        }
+        
+        // Update UI elements
+        function updateUI() {
+            gamesWonEl.textContent = gamesWon;
+            winStreakEl.textContent = winStreak;
+            if (winStreak >= 5) {
+                winStreakEl.classList.add('winning-streak');
+            } else {
+                winStreakEl.classList.remove('winning-streak');
+            }
+        }
+        
+        // Simple sound effects
+        function playSound(type) {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                switch(type) {
+                    case 'gem':
+                        oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+                        oscillator.frequency.exponentialRampToValueAtTime(1200, audioContext.currentTime + 0.1);
+                        break;
+                    case 'bomb':
+                        oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+                        oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.3);
+                        break;
+                    case 'win':
+                        oscillator.frequency.setValueAtTime(523, audioContext.currentTime);
+                        oscillator.frequency.setValueAtTime(659, audioContext.currentTime + 0.1);
+                        oscillator.frequency.setValueAtTime(784, audioContext.currentTime + 0.2);
+                        break;
+                }
+                
+                gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.3);
+            } catch (e) {
+                // Ignore audio errors for browsers that don't support it
+            }
+        }
+        
+        // --- NEW: Function to populate the select dropdown up to 24 ---
+        function setupMineSelector() {
+            bombCountSelect.innerHTML = ''; // Clear old options
+            for (let i = 1; i <= 24; i++) {
+                const option = new Option(i, i);
+                bombCountSelect.add(option);
+            }
+            bombCountSelect.value = 3; // Set default to 3
+        }
+
+        function initBoard() {
+            gameBoard.innerHTML = '';
+            for (let i = 0; i < TILE_COUNT; i++) {
+                const tile = document.createElement('div');
+                tile.classList.add('tile');
+                tile.dataset.id = i;
+                tile.onclick = () => onTileClick(i);
+                gameBoard.appendChild(tile);
+            }
+        }
+        
+        function resetGame() {
+            gameState = 'betting';
+            betBtn.textContent = 'BET';
+            betBtn.classList.remove('cashout');
+            betBtn.disabled = false;
+            bombCountSelect.disabled = false;
+            statusText.textContent = 'Set your bet and start the game!';
+            initBoard(); // Reset the board visually
+        }
+
+        // --- Simple startGame without balance tracking ---
+        function startGame() {
+            const betAmount = parseFloat(betAmountInput.value);
+            if (betAmount <= 0) {
+                statusText.textContent = 'Please enter a valid bet amount!';
+                return;
+            }
+            
+            // Set state and disable controls
+            gameState = 'playing';
+            openedGems = 0;
+            openedTiles = [];
+            bombPositions = [];
+            
+            bombCountSelect.disabled = true;
+            betBtn.textContent = 'CASHOUT';
+            betBtn.classList.add('cashout');
+            betBtn.disabled = true; // Disabled until a gem is found
+            statusText.textContent = 'Good luck! Find the gems.';
+            
+            // Place bombs AFTER setting the state
+            const bombCount = parseInt(bombCountSelect.value);
+            while (bombPositions.length < bombCount) {
+                const randomPos = Math.floor(Math.random() * TILE_COUNT);
+                if (!bombPositions.includes(randomPos)) {
+                    bombPositions.push(randomPos);
+                }
+            }
+        }
+        
+        function onTileClick(index) {
+            // Check if game is in 'playing' state and tile is not already open
+            if (gameState !== 'playing' || openedTiles.includes(index)) return;
+
+            openedTiles.push(index); // Mark this tile as opened
+            const tile = document.querySelector(`.tile[data-id='${index}']`);
+            tile.classList.add('open', 'reveal-animation');
+
+            if (bombPositions.includes(index)) {
+                tile.classList.add('bomb');
+                playSound('bomb');
+                endGame(false); // Player lost
+            } else {
+                tile.classList.add('gem');
+                openedGems++;
+                playSound('gem');
+                betBtn.disabled = false; // Enable Cashout button
+                updateStatus();
+            }
+        }
+
+        function handleBetClick() {
+            if (gameState === 'betting') {
+                startGame();
+            } else if (gameState === 'playing') {
+                cashOut();
+            }
+        }
+
+        function cashOut() {
+            endGame(true);
+        }
+        
+        function endGame(isWin) {
+            gameState = 'ended';
+            betBtn.disabled = true;
+            
+            if(isWin) {
+                const betAmount = parseFloat(betAmountInput.value);
+                const multiplier = calculateMultiplier();
+                const totalWin = (betAmount * multiplier);
+                
+                // Track wins only
+                gamesWon++;
+                winStreak++;
+                
+                playSound('win');
+                statusText.innerHTML = `<span style="color: #66bb6a; font-weight: bold;">You won ₹${totalWin.toFixed(2)}!</span>`;
+                
+                updateUI();
+                saveGameData();
+            } else {
+                // Reset win streak on loss
+                winStreak = 0;
+                
+                statusText.innerHTML = `<span style="color: #ef5350; font-weight: bold;">BOOM! Game Over.</span>`;
+                bombPositions.forEach(pos => {
+                    const bombTile = document.querySelector(`.tile[data-id='${pos}']`);
+                    if (!openedTiles.includes(pos)) {
+                         bombTile.classList.add('open', 'bomb');
+                    }
+                });
+                
+                updateUI();
+                saveGameData();
+            }
+            setTimeout(resetGame, 3000);
+        }
+
+        // Unchanged Helper Functions
+        function updateStatus() {
+            const betAmount = parseFloat(betAmountInput.value);
+            const multiplier = calculateMultiplier();
+            const profit = (betAmount * multiplier - betAmount).toFixed(2);
+            betBtn.textContent = `CASHOUT (${(multiplier * betAmount).toFixed(2)})`;
+            statusText.innerHTML = `Profit: <span style="color: #66bb6a;">${profit} INR</span> | Next: ${calculateMultiplier(true).toFixed(2)}x`;
+        }
+        function calculateMultiplier(isForNext = false) {
+            const gemsToCalculate = isForNext ? openedGems + 1 : openedGems;
+            if (gemsToCalculate === 0) return 1;
+            const bombCount = parseInt(bombCountSelect.value);
+            const riskFactor = TILE_COUNT / (TILE_COUNT - bombCount);
+            return Math.pow(riskFactor, gemsToCalculate);
+        }
+        function updateBetAmount(amount) {
+            let currentBet = parseFloat(betAmountInput.value);
+            currentBet += amount;
+            if (currentBet < 1) currentBet = 1;
+            betAmountInput.value = currentBet.toFixed(2);
+        }
+        
+        // Event Listeners
+        betMinusBtn.onclick = () => updateBetAmount(-10);
+        betPlusBtn.onclick = () => updateBetAmount(10);
+        betBtn.onclick = handleBetClick;
+        
+        // Initial Game Setup
+        loadGameData(); // Load saved statistics
+        setupMineSelector(); // Call the new function to create options
+        resetGame();
+
+    </script>
+</body>
+</html>
